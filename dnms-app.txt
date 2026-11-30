@@ -503,7 +503,8 @@ function viewRolePick() {
 var CORES = { limao: ['Limão', '#BEE000', '#4E6B00'], laranja: ['Laranja', '#FF6A13', '#B23F00'], azul: ['Azul', '#3D8BFF', '#1650B8'],
   rosa: ['Rosa', '#FF4FA3', '#B0175E'], ciano: ['Ciano', '#22D3EE', '#0B6F80'], branco: ['Branco', '#F2F2F2', '#151515'] };
 /** No modo líder o app fica laranja, no modo admin fica azul; fora disso, vale a cor que a pessoa escolheu. */
-function corAtual() { return S.leader ? (S.leader.admin ? 'azul' : 'laranja') : (CORES[S.cor] ? S.cor : 'limao'); }
+// A cor que a pessoa escolheu vale sempre. Sem escolha: líder laranja, admin azul, os demais limão.
+function corAtual() { return CORES[S.cor] ? S.cor : S.leader ? (S.leader.admin ? 'azul' : 'laranja') : 'limao'; }
 function aplicarCor() {
   var c = CORES[corAtual()], r = document.documentElement && document.documentElement.style, claro = S.theme === 'light';
   if (!r || !r.setProperty) return;
@@ -511,7 +512,7 @@ function aplicarCor() {
 }
 function viewCor() {
   return '<div class="cores"><span class="small muted">Cor do app</span>' + Object.keys(CORES).map(function (k) {
-    var on = (CORES[S.cor] ? S.cor : 'limao') === k;
+    var on = corAtual() === k;
     return '<button class="cor' + (on ? ' on' : '') + '" data-act="cor" data-arg="' + k + '" aria-label="Cor ' + CORES[k][0] + '" aria-pressed="' + on + '"><i style="background:' + CORES[k][1] + '"></i></button>';
   }).join('') + '</div>';
 }
@@ -785,7 +786,7 @@ setInterval(function () {
 
 (function init() {
   S.theme = store('dnms_theme') === 'light' ? 'light' : 'dark';
-  S.cor = store('dnms_cor') || 'limao';
+  S.cor = store('dnms_cor') || '';
   S.me = store('dnms_me') || '';
   try { S.leader = JSON.parse(store('dnms_leader') || 'null'); } catch (e) { S.leader = null; }
   try { var ss = JSON.parse(sessionStorage.getItem('dnms_sess') || 'null'); if (ss) { S.leader = ss.leader || S.leader; S.date = ss.date || ''; S.draft = ss.draft || null; S.dirty = !!ss.dirty; S.mode = ss.draft ? (ss.mode || 'view') : 'view'; S.newSongs = ss.newSongs || {}; S.draftKeys = ss.draftKeys || {}; S.draftBpm = ss.draftBpm || {}; } } catch (e) {}
