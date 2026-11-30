@@ -46,7 +46,7 @@ a{color:inherit}
 .chips .chip.on{background:var(--segon);color:var(--text)}
 .chips .pill{min-height:38px;border:0;color:var(--muted)}.chips .pill.on{background:var(--segon);color:var(--text)}
 .badge{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;background:#151515;color:#F2F2F2}
-.badge:before{content:"";width:7px;height:7px;border-radius:50%;background:#BEE000}
+.badge:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .badge svg{display:none}
 .badge.wip:before{background:#FFB020}
 .num{width:34px;height:34px;border-radius:999px;background:var(--card2);color:var(--text);font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -61,6 +61,10 @@ a{color:inherit}
 .av{min-height:38px;min-width:108px;justify-content:center;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:5px}
 .av.sim{background:var(--accent);color:var(--on-accent)}
 .av.nao{background:var(--warnbg);color:var(--warn)}
+.cores{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:14px;opacity:.85}.cores .small{margin-right:6px}
+.cor{width:30px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;padding:0}.cor i{width:14px;height:14px;border-radius:999px;display:block;transition:transform .2s}
+.cor.on i{transform:scale(1.25);box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
+.modo{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--accent-text)}
 .mini{width:36px;height:36px;border-radius:999px;background:var(--card2);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
 nav{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none}
 nav div{pointer-events:auto;width:100%;max-width:448px;display:flex;justify-content:space-around;padding:8px 6px;border-radius:24px;background:var(--card);box-shadow:0 -10px 30px rgba(0,0,0,.45)}
@@ -88,7 +92,7 @@ nav button.on svg{transform:translateY(-2px) scale(1.08)}
 .sheet.in{animation:sheetIn .3s cubic-bezier(.2,.8,.2,1)}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,14px) scale(.96)}to{opacity:1;transform:translate(-50%,0)}}
 .toast{animation:toastIn .32s cubic-bezier(.2,.8,.2,1)}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(190,224,0,.55)}100%{box-shadow:0 0 0 14px rgba(190,224,0,0)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--accent)}100%{box-shadow:0 0 0 14px transparent}}
 .rb.done{animation:pulse .7s ease-out}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -207,7 +211,8 @@ function header(title, eyebrow) {
     '<button class="rb" data-act="theme" aria-label="Mudar tema claro ou escuro">' + ic(S.theme === 'light' ? 'moon' : 'sun', 19) + '</button>' +
     '<button class="rb' + (S.spin ? ' spin' : '') + (S.done ? ' done' : '') + '" data-act="reload" aria-label="Atualizar agora">' + ic('sync', 19) + '</button></div>' +
     '<div style="margin-top:12px"><div class="dt">' + (eyebrow ? esc(eyebrow) + ' ' : '') + '<b>' + esc(title) + '</b></div>' +
-    '<div class="small muted" style="margin-top:3px">Atualizado em ' + esc(S.data.updatedAt) + (S.busy ? ' · ' + esc(S.busy) : '') + '</div></div>' +
+    '<div class="small muted" style="margin-top:3px">Atualizado em ' + esc(S.data.updatedAt) + (S.busy ? ' · ' + esc(S.busy) : '') + '</div>' +
+    (S.leader ? '<div style="margin-top:4px"><span class="modo">' + ic('lock', 12, 2.4) + (S.leader.admin ? 'Modo admin' : 'Modo líder') + ' · ' + esc(String(S.leader.name).split(' ')[0]) + '</span></div>' : '') + '</div>' +
     (S.offline ? '<div class="bar">Sem internet. Mostrando a última versão salva neste aparelho (' + esc(S.data.updatedAt) + ').</div>' : '') +
     (S.err ? '<div class="bar">' + esc(S.err) + '</div>' : '');
 }
@@ -406,6 +411,7 @@ function viewEu() {
           (pend ? '<div class="small" style="color:#FFB020">falta responder</div>' : '') + '</div><div class="avs">' + sim + nao + '</div></div>';
       }).join('') + '</div>';
   });
+  out += viewCor();
   return out;
 }
 
@@ -493,9 +499,27 @@ function viewRolePick() {
       return '<button class="card row" data-act="setrole" data-arg="' + esc(n) + '" style="width:100%;text-align:left;min-height:48px"><b class="grow">' + esc(n) + '</b><span class="small ' + (st === 'Disponível' ? '' : 'muted') + '"' + (st === 'Disponível' ? ' style="color:var(--ok);font-weight:700"' : '') + '>' + esc(st.toLowerCase()) + '</span></button>'; }).join('') + '</div></div>';
 }
 
+/** Cores de destaque. [nome, cor no tema escuro, cor de texto no tema claro] */
+var CORES = { limao: ['Limão', '#BEE000', '#4E6B00'], laranja: ['Laranja', '#FF6A13', '#B23F00'], azul: ['Azul', '#3D8BFF', '#1650B8'],
+  rosa: ['Rosa', '#FF4FA3', '#B0175E'], ciano: ['Ciano', '#22D3EE', '#0B6F80'], branco: ['Branco', '#F2F2F2', '#151515'] };
+/** No modo líder o app fica laranja, no modo admin fica azul; fora disso, vale a cor que a pessoa escolheu. */
+function corAtual() { return S.leader ? (S.leader.admin ? 'azul' : 'laranja') : (CORES[S.cor] ? S.cor : 'limao'); }
+function aplicarCor() {
+  var c = CORES[corAtual()], r = document.documentElement && document.documentElement.style, claro = S.theme === 'light';
+  if (!r || !r.setProperty) return;
+  r.setProperty('--accent', c[1]); r.setProperty('--accent-text', claro ? c[2] : c[1]); r.setProperty('--ok', claro ? c[2] : c[1]);
+}
+function viewCor() {
+  return '<div class="cores"><span class="small muted">Cor do app</span>' + Object.keys(CORES).map(function (k) {
+    var on = (CORES[S.cor] ? S.cor : 'limao') === k;
+    return '<button class="cor' + (on ? ' on' : '') + '" data-act="cor" data-arg="' + k + '" aria-label="Cor ' + CORES[k][0] + '" aria-pressed="' + on + '"><i style="background:' + CORES[k][1] + '"></i></button>';
+  }).join('') + '</div>';
+}
+
 function render() {
   var el = document.getElementById('app');
   document.documentElement.setAttribute('data-theme', S.theme);
+  aplicarCor();
   if (!S.data) { el.innerHTML = '<p class="muted">' + esc(S.err || 'Carregando…') + '</p>' + (S.err ? '<button class="pill" data-act="reload">Tentar de novo</button>' : ''); return; }
   var body = S.tab === 'setlist' ? viewSetlist() : S.tab === 'escala' ? viewEscala() : S.tab === 'eu' ? viewEu() : viewCulto();
   var tabs = [['culto', 'home', 'Culto'], ['setlist', 'note', 'Setlist'], ['escala', 'cal', 'Escala'], ['eu', 'user', 'Eu']];
@@ -556,6 +580,7 @@ function applyBridge() {
   var b = BRIDGE;
   if (!b) return;
   if (b.dnms_theme && !b._t) { b._t = 1; S.theme = b.dnms_theme === 'light' ? 'light' : 'dark'; }
+  if (b.dnms_cor && !b._c) { b._c = 1; if (CORES[b.dnms_cor]) S.cor = b.dnms_cor; }
   if (b.dnms_me && !S.me) S.me = b.dnms_me;
   if (b.dnms_data && !S.data) { try { onData(JSON.parse(b.dnms_data), true); } catch (e) {} }
   if (b.dnms_leader && !S.leader && shellOk()) { try { S.leader = JSON.parse(b.dnms_leader); } catch (e) { S.leader = null; } b.dnms_leader = ''; verifyLeader(); }
@@ -637,6 +662,7 @@ var ACT = {
       .setAvailability(who, d, st);
   },
   theme: function () { S.theme = S.theme === 'light' ? 'dark' : 'light'; store('dnms_theme', S.theme); },
+  cor: function (a) { if (!CORES[a]) return false; S.cor = a; store('dnms_cor', a); },
   reload: function () { if (S.loading) return false; S.spin = true; load(); render(); return false; },
   ask: function () { S.ask = true; S.tab = 'setlist'; window.scrollTo(0, 0); },
   logout: function () { S.leader = null; S.ask = false; S.escEdit = false; S.rolePick = null; store('dnms_leader', ''); resetEdit(); },
@@ -759,6 +785,7 @@ setInterval(function () {
 
 (function init() {
   S.theme = store('dnms_theme') === 'light' ? 'light' : 'dark';
+  S.cor = store('dnms_cor') || 'limao';
   S.me = store('dnms_me') || '';
   try { S.leader = JSON.parse(store('dnms_leader') || 'null'); } catch (e) { S.leader = null; }
   try { var ss = JSON.parse(sessionStorage.getItem('dnms_sess') || 'null'); if (ss) { S.leader = ss.leader || S.leader; S.date = ss.date || ''; S.draft = ss.draft || null; S.dirty = !!ss.dirty; S.mode = ss.draft ? (ss.mode || 'view') : 'view'; S.newSongs = ss.newSongs || {}; S.draftKeys = ss.draftKeys || {}; S.draftBpm = ss.draftBpm || {}; } } catch (e) {}
