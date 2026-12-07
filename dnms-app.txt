@@ -76,6 +76,15 @@ input{font:inherit;color:var(--text);background:var(--seg);border:0;border-radiu
 .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:13px;z-index:9}
 textarea{width:100%;min-height:180px;font:inherit;font-size:13px;color:var(--text);background:var(--seg);border:0;border-radius:16px;padding:12px}
 svg{flex-shrink:0}
+.naipes{display:flex;gap:6px;flex-wrap:wrap}
+.hero .naipes{gap:6px}.hero .naipes .pill{flex:1 1 28%;min-height:40px;padding:0 6px;font-size:13px}
+.player{display:flex;align-items:center;gap:12px;background:var(--card2);border-radius:20px;padding:10px 12px}
+.player input[type=range]{min-height:0;height:22px;padding:0;background:transparent;accent-color:var(--accent);border-radius:0}
+.ups{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.up{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 12px;border-radius:999px;background:var(--seg);font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.up.on{color:var(--text)}.up.on svg{color:var(--accent-text)}
+.up input{display:none}
+.hero .avs{background:rgba(0,0,0,.12);align-self:flex-start}.hero .av{color:#151515}.hero .av.sim{background:#151515;color:#F2F2F2}.hero .av.nao{background:#151515;color:#FF6B81}
 /* Movimento: leve, rápido e desligado para quem pede menos animação no celular */
 button,a.pill,.rb,.mini,.chip,.card,.hero{transition:transform .14s ease,background-color .22s ease,color .22s ease,opacity .2s ease}
 button:active,a.pill:active,.rb:active,.mini:active,.chip:active{transform:scale(.95)}
@@ -116,7 +125,9 @@ var IC = {
   drum: 'M3 9a9 3 0 0 0 18 0a9 3 0 0 0-18 0zM3 9v7c0 1.7 4 3 9 3s9-1.3 9-3V9M7 4l5 5M17 4l-5 5',
   str: 'M14 10l6-6M18 2l4 4M10.5 9.5a5 5 0 1 0 4 4M9 15h.01', keys: 'M3 6h18v12H3zM8 6v7M12 6v7M16 6v7',
   user: 'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
-  doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6'
+  doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+  users: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-5-6.7',
+  play: 'M7 4.5v15l12.5-7.5z', pause: 'M8 5v14M16 5v14', upload: 'M12 16V4M7 9l5-5 5 5M5 20h14'
 };
 var DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -385,7 +396,8 @@ function viewEu() {
         return '<div class="row" style="gap:8px;min-height:44px"><b>' + (i + 1) + '.</b><span class="grow">' + esc(t) + (sl.keys && sl.keys[t] ? ' · <b>tom ' + esc(sl.keys[t]) + '</b>' : '') + '</span>' + (m.cf ? '<a href="' + esc(m.cf) + '" style="font-weight:700;min-height:44px;display:inline-flex;align-items:center">Cifra</a>' : '') + '</div>'; }).join('') +
       '<button class="pill dark" data-act="gosetlist" data-arg="' + c.d + '">' + ic('note', 18) + 'Ver setlist</button></div>';
     if (up.length > 1) out += '<h2>Próximas escalas</h2><div class="card">' + up.slice(1).map(function (x) { return '<div class="line"><b>' + dm(x.d) + '</b><span class="muted grow">' + esc(DIAS[dt(x.d).getDay()]) + '</span><span>' + esc(myRoles(x).join(' e ')) + '</span></div>'; }).join('') + '</div>';
-  } else out += '<div class="card muted">Você não está escalado nos próximos cultos.</div>';
+  } else if (!coralMembro() || coralMembro().l) out += '<div class="card muted">Você não está escalado nos próximos cultos.</div>';
+  out += cardCoralEu();
   if (S.leader) {
     var mine = S.data.cultos.filter(function (x) { if (x.d < today) return false; var l = ''; x.team.forEach(function (p) { if (!l && p.n && /l[ií]der/i.test(p.r)) l = p.n; }); x._l = l; return S.leader.admin || (l && same(l, S.leader.name)); }).slice(0, 6);
     out += '<h2>' + (S.leader.admin ? 'Setlists dos próximos domingos' : 'Seus domingos como líder') + '</h2>' +
@@ -467,6 +479,162 @@ function viewPicker() {
     '<div id="plist" class="col" style="gap:8px">' + pickerList() + '</div></div></div>';
 }
 
+/* ---------- Coral ---------- */
+var NAIPES = ['Soprano', 'Contralto', 'Tenor', 'Barítono', 'Baixo'];
+var SILENCIO = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+var AUD = null, AUDURL = {};
+function coral() { return S.data && S.data.coral && !S.data.coral.erro ? S.data.coral : null; }
+function coralMembro() {
+  var c = coral(); if (!c || !S.me) return null;
+  for (var i = 0; i < c.membros.length; i++) if (isMe(c.membros[i].n) || same(c.membros[i].n, S.me)) return c.membros[i];
+  return null;
+}
+function ehCoral() { return !!coral() && (!!coralMembro() || !!S.leader); }
+function podeReger() { var c = coral(); return !!c && !!S.leader && (S.leader.admin || (c.regentes || []).some(function (n) { return same(n, S.leader.name); })); }
+function meuNaipe() { var m = coralMembro(); return m && NAIPES.indexOf(m.v) >= 0 ? m.v : (NAIPES.indexOf(S.naipe) >= 0 ? S.naipe : ''); }
+function minhaPresenca(d) { var m = coralMembro(), c = coral(); return m && c && c.disp && c.disp[d] ? c.disp[d][m.n] || '' : ''; }
+function noLouvor(d) { var r = minhaPresenca(d); return /^louvor/i.test(r) ? r.replace(/^louvor:\s*/i, '') : ''; }
+function presencaBtns(d) {
+  var st = minhaPresenca(d);
+  return '<div class="avs">' + ['Posso', 'Não posso'].map(function (r) {
+    var on = st === r, cl = on ? (r === 'Posso' ? ' sim' : ' nao') : '';
+    return '<button class="av' + cl + '" data-act="cdisp" data-arg="' + d + '|' + r + '" aria-pressed="' + on + '">' + (on ? ic(r === 'Posso' ? 'check' : 'x', 15, 2.6) : '') + r + '</button>'; }).join('') + '</div>';
+}
+function coralDatas() { var c = coral(); return c ? Object.keys(c.datas).sort() : []; }
+function chaveM(t) { return nrm(String(t).replace(/^\s*\d+\s*[-–.)]\s*/, '')); }
+function arqDe(t, tipo) { var a = ((coral() || {}).arquivos || {})[chaveM(t)]; return a && a[tipo] ? a[tipo] : null; }
+function mmss(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+function proxEnsaio() {
+  var d = dt(S.data.today), h = d.getDay() === 2;
+  while (d.getDay() !== 2) d.setDate(d.getDate() + 1);
+  return h ? 'hoje' : DIAS[2] + ', ' + d.getDate() + ' de ' + MESES[d.getMonth()];
+}
+function aud() {
+  if (AUD) return AUD;
+  AUD = new Audio(); AUD.preload = 'auto';
+  try { AUD.preservesPitch = true; AUD.webkitPreservesPitch = true; } catch (e) {}
+  AUD.addEventListener('timeupdate', tick);
+  AUD.addEventListener('loadedmetadata', function () { AUD.playbackRate = S.player ? S.player.rate : 1; tick(); });
+  AUD.addEventListener('ended', function () { if (S.player) { S.player.playing = false; if (!quiet()) render(); } });
+  return AUD;
+}
+function tick() {
+  if (!AUD || !S.player) return;
+  var b = document.getElementById('pbar'), t = document.getElementById('ptime');
+  if (b && AUD.duration && !S.seek) b.value = Math.round(AUD.currentTime / AUD.duration * 1000);
+  if (t) t.textContent = mmss(AUD.currentTime) + (AUD.duration ? ' / ' + mmss(AUD.duration) : '');
+}
+function iniciarAudio() {
+  var p = S.player, A = aud();
+  A.src = AUDURL[p.id]; A.defaultPlaybackRate = p.rate; A.playbackRate = p.rate;
+  var pr = A.play();
+  function ok() { p.loading = false; p.playing = true; p.tap = false; if (!quiet()) render(); }
+  function nao() { p.loading = false; p.playing = false; p.tap = true; if (!quiet()) render(); }
+  if (pr && pr.then) pr.then(ok, nao); else ok();
+}
+function enviarArquivo(inp) {
+  var f = inp.files && inp.files[0], c = coral(), run = server(), p = String(inp.getAttribute('data-up')).split('|');
+  if (!f || !c || !run || !S.leader) return;
+  if (f.size > c.mb * 1048576) { toast('Arquivo grande demais: o limite é ' + c.mb + ' MB'); return; }
+  S.upl = { key: p[0] + '|' + p[1] }; render();
+  var r = new FileReader();
+  r.onload = function () {
+    var b64 = String(r.result).split(',')[1] || '';
+    run.withSuccessHandler(function (arq) { c.arquivos = arq; S.upl = null; toast('Arquivo enviado'); })
+      .withFailureHandler(function (e) { S.upl = null; toast('Não consegui enviar: ' + (e && e.message ? e.message : e)); })
+      .coralEnviar(S.leader.code, p[0], p[1], f.name, f.type || 'audio/mpeg', b64);
+  };
+  r.onerror = function () { S.upl = null; toast('Não consegui ler o arquivo'); };
+  r.readAsDataURL(f);
+}
+function coralSong(t, i, keys) {
+  var nv = meuNaipe(), pb = arqDe(t, 'playback'), vz = nv ? arqDe(t, nrm(nv)) : null, m = song(t), p = S.player;
+  var on = p && p.t === t;
+  function btn(tipo, f, rot, falta) {
+    var ativo = on && p.tipo === tipo;
+    return f ? '<button class="pill' + (ativo ? ' main' : '') + '" data-act="ouvir" data-arg="' + esc(t) + '|' + tipo + '" style="flex:1;min-height:40px;font-size:14px">' + ic(ativo && p.playing ? 'pause' : 'play', 16, 2.2) + esc(rot) + '</button>'
+      : '<span class="pill" style="flex:1;min-height:40px;font-size:13px;opacity:.4;border-style:dashed">' + esc(falta) + '</span>';
+  }
+  var h = '<div class="card col" style="gap:12px"><div class="row" style="gap:12px"><div class="num">' + (i + 1) + '</div><div class="grow"><b>' + esc(t) + '</b>' + (m.a ? '<div class="small muted">' + esc(m.a) + '</div>' : '') + '</div>' +
+    (keys[t] ? '<div class="tom"><div class="k">' + esc(keys[t]) + '</div><div class="b">tom</div></div>' : '') + '</div>' +
+    '<div class="row" style="gap:8px">' + btn('playback', pb, 'Playback', 'Playback em breve') +
+    (nv ? btn(nrm(nv), vz, 'Voz ' + nv.toLowerCase(), 'Voz em breve') : '<span class="pill" style="flex:1;min-height:40px;font-size:13px;opacity:.5">Escolha sua voz</span>') + '</div>';
+  if (on) {
+    h += '<div class="player"><button class="rb" data-act="tocar" aria-label="' + (p.playing ? 'Pausar' : 'Tocar') + '" style="background:var(--accent);color:var(--on-accent)">' + ic(p.loading ? 'sync' : p.playing ? 'pause' : 'play', 18, 2.2) + '</button>' +
+      '<div class="grow col" style="gap:2px"><input type="range" id="pbar" min="0" max="1000" value="0" aria-label="Posição da música">' +
+      '<div class="small muted" id="ptime">' + (p.loading ? 'carregando o áudio…' : p.err ? esc(p.err) : p.tap ? 'Toque no play para ouvir' : '0:00') + '</div></div>' +
+      '<button class="mini" data-act="vel" aria-label="Velocidade" style="width:auto;padding:0 12px;font-weight:700;font-size:13px">' + (p.rate === 1 ? '1x' : String(p.rate).replace('.', ',') + 'x') + '</button></div>';
+  }
+  if (podeReger()) {
+    h += '<div class="ups"><span class="small muted" style="margin-right:2px">Subir:</span>' + ['Playback'].concat(NAIPES).map(function (rot) {
+      var tp = nrm(rot), tem = arqDe(t, tp), k = t + '|' + tp, ind = S.upl && S.upl.key === k;
+      return '<label class="up' + (tem ? ' on' : '') + '">' + ic(ind ? 'sync' : tem ? 'check' : 'upload', 14, 2.2) + (ind ? 'enviando…' : rot) +
+        '<input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac" data-up="' + esc(k) + '"' + (S.upl ? ' disabled' : '') + '></label>';
+    }).join('') + '</div>';
+  }
+  return h + '</div>';
+}
+function viewCoral() {
+  var c = coral(), ds = coralDatas();
+  if (!S.cDate || ds.indexOf(S.cDate) < 0) S.cDate = ds[0] || '';
+  var d = S.cDate, nome = d ? c.datas[d] : '', nv = meuNaipe(), m = coralMembro();
+  var out = d ? header(curto(d), cap(DIAS[dt(d).getDay()]) + ',') : header('Coral', '');
+  if (ds.length > 1) out += '<div class="chips">' + ds.map(function (x) { return '<button class="chip' + (x === d ? ' on' : '') + '" data-act="cdate" data-arg="' + x + '">' + esc(dt(x).getDate() + ' ' + MESES[dt(x).getMonth()].slice(0, 3)) + '</button>'; }).join('') + '</div>';
+  out += '<div class="hero col">' + wm() + '<div><div class="kick">' + ic('users', 16) + 'Coral' + (nome && nome !== 'Primeiro domingo' ? ' · ' + esc(nome) : '') + '</div>' +
+    '<h1 style="font-size:26px">Ensaio terça, ' + esc(String(c.ensaio || '').replace(/^ter[cç]a,?\s*/i, '')) + '</h1><div class="small">Próximo ensaio: ' + esc(proxEnsaio()) + '</div></div>' +
+    '<div class="col" style="gap:8px"><div class="kick">' + (m && /^regente/i.test(m.v) ? 'Ouvir como' : 'Sua voz') + '</div><div class="naipes">' + NAIPES.map(function (n) {
+      return '<button class="pill' + (nv === n ? ' dark' : '') + '" data-act="naipe" data-arg="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
+    (m && d && !/^regente/i.test(m.v) ? (noLouvor(d) ? '<div class="small">No dia ' + dm(d) + ' você está na escala do louvor (' + esc(noLouvor(d)) + '), então não entra no coral. Os áudios continuam aqui para você ouvir.</div>' : m.l
+      ? '<div class="small">Sua presença no dia ' + dm(d) + ' vem da disponibilidade do louvor: <b>' + (minhaPresenca(d) || 'ainda não marcou') + '</b>' + (minhaPresenca(d) ? '' : ' (aba Eu)') + '.</div>'
+      : '<div class="col" style="gap:8px"><div class="kick">Você vai cantar no dia ' + dm(d) + '?</div>' + presencaBtns(d) + '</div>') : '') + '</div>';
+  var sl = S.data.setlists[d] || { items: [], keys: {} };
+  out += '<div class="row"><h2 class="grow">Músicas</h2>' + (sl.items.length ? '<span class="small muted">' + sl.items.length + (sl.items.length > 1 ? ' músicas' : ' música') + '</span>' : '') + '</div>';
+  out += sl.items.length ? sl.items.map(function (t, i) { return coralSong(t, i, sl.keys || {}); }).join('')
+    : '<div class="card muted small">O setlist deste culto ainda não foi montado. As músicas aparecem aqui assim que o líder montar.</div>';
+  if (c.arquivos && c.arquivos._erro && podeReger()) out += '<div class="card small" style="color:var(--warn)">Não consegui ler a pasta do coral no Drive: ' + esc(c.arquivos._erro) + '</div>';
+  if (podeReger()) {
+    var livres = S.data.cultos.filter(function (x) { return x.d >= S.data.today && !c.datas[x.d]; }).slice(0, 6);
+    if (d) {
+      var pres = (c.disp || {})[d] || {}, g = { 'Posso': [], 'Não posso': [], '': [], 'L': [] }, nv2 = {};
+      c.membros.forEach(function (x) { nv2[x.n] = x.v; });
+      Object.keys(pres).forEach(function (n) { if (/^louvor/i.test(pres[n])) g.L.push(n); else if (g[pres[n]]) g[pres[n]].push(n); });
+      var poucos = g['Posso'].length < (c.quorum || 5);
+      out += '<h2>Presença no dia ' + dm(d) + '</h2><div class="card col" style="gap:6px"><div class="row" style="gap:8px"><b style="font-size:28px;font-weight:600;color:' + (poucos ? 'var(--warn)' : 'var(--accent-text)') + '">' + g['Posso'].length + '</b><span class="grow small muted">' +
+        (g['Posso'].length === 1 ? 'pessoa vai' : 'pessoas vão') + ' cantar' + (poucos ? ' · menos de ' + (c.quorum || 5) + ': o Rafael é avisado na segunda antes do culto' : '') + '</span></div>' +
+        [['Posso', 'Vão cantar'], ['Não posso', 'Não podem'], ['', 'Sem resposta'], ['L', 'No louvor']].filter(function (k) { return g[k[0]].length; }).map(function (k) {
+          return '<div class="line" style="align-items:flex-start;padding:4px 0"><b style="min-width:104px">' + k[1] + '</b><span class="grow muted">' + g[k[0]].map(function (n) {
+            var extra = k[0] === 'L' ? pres[n].replace(/^louvor:\s*/i, '').toLowerCase() : NAIPES.indexOf(nv2[n]) >= 0 ? nv2[n].slice(0, 3).toLowerCase() : '';
+            return esc(n) + (extra ? ' <span style="opacity:.6">(' + esc(extra) + ')</span>' : ''); }).join(', ') + '</span></div>'; }).join('') + '</div>';
+    }
+    out += '<h2>Cultos com coral</h2><div class="card col" style="gap:4px">' + ds.map(function (x) {
+      return '<div class="line"><b>' + dm(x) + '</b><span class="grow muted">' + esc(c.datas[x]) + '</span>' + (c.datas[x] !== 'Primeiro domingo' ? '<button class="mini" data-act="cdel" data-arg="' + x + '" aria-label="Tirar o coral deste culto">' + ic('x', 16) + '</button>' : '') + '</div>'; }).join('') +
+      (livres.length ? '<div class="small muted" style="margin-top:8px">Marcar outro culto com coral:</div><input id="cnome" placeholder="Nome do culto (ex.: Páscoa)" style="margin:6px 0">' +
+        '<div class="naipes">' + livres.map(function (x) { return '<button class="pill" data-act="cadd" data-arg="' + x.d + '" style="min-height:36px;font-size:13px">' + ic('plus', 14) + dm(x.d) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+    var grupos = {};
+    c.membros.forEach(function (x) { var g = /^regente/i.test(x.v) ? 'Regente' : NAIPES.indexOf(x.v) >= 0 ? x.v : 'Ainda sem naipe'; (grupos[g] || (grupos[g] = [])).push(x.n); });
+    out += '<h2>Quem canta</h2><div class="card col" style="gap:2px">' + ['Regente'].concat(NAIPES, ['Ainda sem naipe']).filter(function (g) { return grupos[g]; }).map(function (g) {
+      return '<div class="line" style="align-items:flex-start;padding:6px 0"><b style="min-width:92px">' + g + '</b><span class="grow muted">' + grupos[g].map(esc).join(', ') + '</span></div>'; }).join('') + '</div>';
+  }
+  if (S.leader && S.leader.admin) {
+    var comEmail = c.membros.filter(function (x) { return x.e; }), falta = comEmail.filter(function (x) { return !x.c; }).length;
+    out += '<h2>Convites por e-mail</h2><div class="card col" style="gap:10px"><div class="small muted">' + comEmail.length + ' pessoas com e-mail na aba Coral. ' +
+      (falta ? falta + (falta > 1 ? ' ainda não receberam' : ' ainda não recebeu') + ' o link pessoal.' : 'Todas já receberam o link pessoal.') + '</div>' +
+      (S.convConf ? '<div class="row" style="gap:8px;flex-wrap:wrap"><b class="grow">Enviar o e-mail para ' + falta + (falta > 1 ? ' pessoas' : ' pessoa') + '?</b><button class="pill main" data-act="convites">' + ic('send', 16) + 'Enviar</button><button class="pill" data-act="convcancel">Cancelar</button></div>'
+        : falta ? '<button class="pill main" data-act="convask" style="align-self:flex-start"' + (S.busy ? ' disabled' : '') + '>' + ic('send', 16) + 'Enviar convites</button>' : '') + '</div>';
+  }
+  return out;
+}
+
+function cardCoralEu() {
+  var m = coralMembro(), ds = coralDatas();
+  if (!m) return '';
+  var d = ds[0], nv = meuNaipe(), reg = /^regente/i.test(m.v);
+  return '<h2>Coral</h2><div class="card col" style="gap:12px"><div class="row" style="gap:12px"><div class="ico">' + ic('users', 18) + '</div><div class="grow"><b>' +
+    (d ? cap(DIAS[dt(d).getDay()]) + ', ' + curto(d) + (coral().datas[d] !== 'Primeiro domingo' ? ' · ' + esc(coral().datas[d]) : '') : 'Sem culto com coral marcado') + '</b>' +
+    '<div class="small muted">' + (reg ? 'Você é o regente' : nv ? 'Sua voz: ' + nv.toLowerCase() : 'Escolha sua voz na aba Coral') + ' · ensaio terça, 19h30</div></div></div>' +
+    (d && !reg && noLouvor(d) ? '<div class="small muted">Nesse dia você está na escala do louvor (' + esc(noLouvor(d)) + '), então não entra no coral.</div>' : d && !reg && !m.l ? '<div class="row" style="gap:10px"><span class="small muted grow">Vai cantar?</span>' + presencaBtns(d) + '</div>' : '') +
+    '<button class="pill" data-act="abrircoral" style="align-self:flex-start">' + ic('note', 18) + 'Abrir a aba Coral</button></div>';
+}
 function viewEscala() {
   var c = S.data.cultos, months = [], seen = {};
   c.forEach(function (x) { var k = x.d.slice(0, 7); if (!seen[k]) { seen[k] = 1; months.push(k); } });
@@ -522,8 +690,9 @@ function render() {
   document.documentElement.setAttribute('data-theme', S.theme);
   aplicarCor();
   if (!S.data) { el.innerHTML = '<p class="muted">' + esc(S.err || 'Carregando…') + '</p>' + (S.err ? '<button class="pill" data-act="reload">Tentar de novo</button>' : ''); return; }
-  var body = S.tab === 'setlist' ? viewSetlist() : S.tab === 'escala' ? viewEscala() : S.tab === 'eu' ? viewEu() : viewCulto();
-  var tabs = [['culto', 'home', 'Culto'], ['setlist', 'note', 'Setlist'], ['escala', 'cal', 'Escala'], ['eu', 'user', 'Eu']];
+  if (S.tab === 'coral' && !ehCoral()) S.tab = 'culto';
+  var body = S.tab === 'coral' ? viewCoral() : S.tab === 'setlist' ? viewSetlist() : S.tab === 'escala' ? viewEscala() : S.tab === 'eu' ? viewEu() : viewCulto();
+  var tabs = [['culto', 'home', 'Culto'], ['setlist', 'note', 'Setlist'], ['escala', 'cal', 'Escala']].concat(ehCoral() ? [['coral', 'users', 'Coral']] : [], [['eu', 'user', 'Eu']]);
   var sheets = (S.picker ? viewPicker() : '') + (S.keyPick ? viewKey() : '') + (S.bpmPick ? viewBpm() : '') + (S.rolePick ? viewRolePick() : '');
   var sk = (S.picker ? 'p' : '') + (S.keyPick ? 'k' : '') + (S.bpmPick ? 'b' : '') + (S.rolePick ? 'r' : '');
   if (sk && sk !== S._sk) sheets = sheets.replace('class="sheet"', 'class="sheet in"');
@@ -532,6 +701,7 @@ function render() {
   el.innerHTML = '<div class="' + cls + '">' + body + '</div><nav><div>' + tabs.map(function (t) { return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-act="tab" data-arg="' + t[0] + '">' + ic(t[1]) + t[2] + '</button>'; }).join('') + '</div></nav>' +
     sheets + (S.toast ? '<div class="toast" role="status">' + esc(S.toast) + '</div>' : '');
   persist();
+  if (S.player) setTimeout(tick, 0);
 }
 
 function persist() { try { sessionStorage.setItem('dnms_sess', JSON.stringify({ leader: S.leader, date: S.date, draft: S.draft, dirty: S.dirty, mode: S.mode, newSongs: S.newSongs, draftKeys: S.draftKeys, draftBpm: S.draftBpm })); } catch (e) {} }
@@ -555,6 +725,7 @@ function onData(d, fromCache) {
   if (!ok) { resetEdit(); S.date = ''; d.cultos.forEach(function (c) { if (!S.date && c.d >= d.today) S.date = c.d; }); if (!S.date && d.cultos.length) S.date = d.cultos[d.cultos.length - 1].d; }
   Object.keys(S.newSongs).forEach(function (t) { if (inRep(t)) delete S.newSongs[t]; });
   applyBridge();
+  if (S.irCoral && S.me) { if (coralMembro()) S.tab = 'coral'; if (!fromCache) S.irCoral = false; }
   Object.keys(S.pend).forEach(function (k) { var p = S.pend[k]; d.avail = d.avail || {}; (d.avail[p.d] || (d.avail[p.d] = {}))[nrm(p.who)] = p.st; });
   refresh();
 }
@@ -706,6 +877,68 @@ var ACT = {
     S.dirty = true; S.picker = null;
   },
   copy: function () { copy(summaryText()); return false; },
+  cdate: function (a) { if (S.cDate !== a) S.anim = true; S.cDate = a; },
+  naipe: function (v) {
+    if (NAIPES.indexOf(v) < 0) return false;
+    S.naipe = v; store('dnms_naipe', v);
+    var m = coralMembro(), run = server();
+    if (m && !/^regente/i.test(m.v)) { m.v = v; if (run) run.withFailureHandler(function () {}).coralNaipe(S.me, v); }
+  },
+  ouvir: function (a) {
+    var p = String(a).split('|'), t = p[0], tipo = p[1], f = arqDe(t, tipo), A = aud();
+    if (!f) return false;
+    if (S.player && S.player.t === t && S.player.tipo === tipo && AUDURL[f.id] && !S.player.loading) return ACT.tocar();
+    A.pause();
+    S.player = { t: t, tipo: tipo, id: f.id, playing: false, loading: true, tap: false, err: '', rate: S.player ? S.player.rate : 1 };
+    try { A.src = SILENCIO; var pr = A.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    if (AUDURL[f.id]) { iniciarAudio(); return; }
+    var run = server(), alvo = f.id;
+    if (!run) { S.player.loading = false; S.player.err = 'Abra pelo link do app para ouvir.'; return; }
+    run.withSuccessHandler(function (r) {
+      var bin = atob(r.b64), u = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      AUDURL[alvo] = URL.createObjectURL(new Blob([u], { type: r.mime || 'audio/mpeg' }));
+      if (S.player && S.player.id === alvo) iniciarAudio();
+    }).withFailureHandler(function (e) { if (S.player && S.player.id === alvo) { S.player.loading = false; S.player.err = 'Não consegui carregar: ' + (e && e.message ? e.message : e); if (!quiet()) render(); } }).coralAudio(alvo);
+  },
+  tocar: function () {
+    var p = S.player, A = aud();
+    if (!p || p.loading || !AUDURL[p.id]) return false;
+    if (A.src !== AUDURL[p.id]) { iniciarAudio(); return; }
+    if (A.paused) { var pr = A.play(); p.playing = true; p.tap = false; if (pr && pr.catch) pr.catch(function () { p.playing = false; p.tap = true; render(); }); }
+    else { A.pause(); p.playing = false; }
+  },
+  vel: function () { var p = S.player; if (!p) return false; p.rate = p.rate === 1 ? 0.85 : p.rate === 0.85 ? 0.7 : 1; if (AUD) { AUD.defaultPlaybackRate = p.rate; AUD.playbackRate = p.rate; } },
+  cadd: function (d) {
+    var run = server(), el = document.getElementById('cnome'), nome = el ? el.value.trim() : '';
+    if (!run || !podeReger()) return false;
+    S.data.coral.datas[d] = nome || 'Culto especial'; S.cDate = d;
+    run.withSuccessHandler(function () { load(true); }).withFailureHandler(function (e) { delete S.data.coral.datas[d]; toast('Não consegui marcar: ' + (e && e.message ? e.message : e)); }).coralData(S.leader.code, d, nome, true);
+  },
+  cdel: function (d) {
+    var run = server(), velho = S.data.coral.datas[d];
+    if (!run || !podeReger()) return false;
+    delete S.data.coral.datas[d];
+    run.withSuccessHandler(function () { load(true); }).withFailureHandler(function (e) { S.data.coral.datas[d] = velho; toast('Não consegui tirar: ' + (e && e.message ? e.message : e)); }).coralData(S.leader.code, d, '', false);
+  },
+  cdisp: function (a) {
+    var p = String(a).split('|'), d = p[0], r = p[1], m = coralMembro(), c = coral(), run = server();
+    if (!m || !c || ['Posso', 'Não posso'].indexOf(r) < 0 || noLouvor(d)) return false;
+    var dd = c.disp[d] || (c.disp[d] = {}), velho = dd[m.n];
+    if (velho === r) return false;
+    dd[m.n] = r;
+    if (run) run.withFailureHandler(function (e) { dd[m.n] = velho; toast('Não consegui salvar: ' + (e && e.message ? e.message : e)); }).coralDisp(S.me, d, r);
+  },
+  abrircoral: function () { S.anim = true; S.tab = 'coral'; window.scrollTo(0, 0); },
+  convask: function () { S.convConf = true; },
+  convcancel: function () { S.convConf = false; },
+  convites: function () {
+    var run = server();
+    if (!run || !S.leader || !S.leader.admin) return false;
+    S.convConf = false; S.busy = 'enviando convites…';
+    run.withSuccessHandler(function (n) { S.busy = ''; toast(n ? n + (n > 1 ? ' convites enviados' : ' convite enviado') : 'Ninguém para convidar'); load(true); })
+      .withFailureHandler(function (e) { S.busy = ''; toast('Não consegui enviar: ' + (e && e.message ? e.message : e)); }).coralConvites(S.leader.code, false);
+  },
   save: function (a) {
     var run = server(), confirm = a === '1';
     if (!run || !S.leader) return false;
@@ -740,7 +973,9 @@ document.addEventListener('input', function (ev) {
   if (ev.target.id === 'q' && S.picker) { S.picker.q = ev.target.value; document.getElementById('plist').innerHTML = pickerList(); }
   if (ev.target.id === 'na' && S.picker && S.picker.form) S.picker.form.a = ev.target.value;
   if (ev.target.id === 'bpm' && S.bpmPick) S.bpmPick.v = ev.target.value;
+  if (ev.target.id === 'pbar' && AUD && AUD.duration) { AUD.currentTime = Number(ev.target.value) / 1000 * AUD.duration; tick(); }
 });
+document.addEventListener('change', function (ev) { if (ev.target.getAttribute && ev.target.getAttribute('data-up')) { enviarArquivo(ev.target); ev.target.value = ''; } });
 document.addEventListener('submit', function (ev) {
   ev.preventDefault();
   var code = document.getElementById('code').value, run = server();
@@ -756,7 +991,7 @@ window.addEventListener('message', function (ev) {
   if (ev.data.dnms !== 'data') return;
   BRIDGE = ev.data.store || {};
   if (typeof ev.data.convite === 'string' && ev.data.convite.trim()) {
-    S.me = ev.data.convite.trim().slice(0, 60); store('dnms_me', S.me); S.tab = 'eu';
+    S.me = ev.data.convite.trim().slice(0, 60); store('dnms_me', S.me); S.tab = 'eu'; S.irCoral = true;
   }
   applyBridge();
   if (S.data) refresh(); else render();
@@ -787,6 +1022,7 @@ setInterval(function () {
 (function init() {
   S.theme = store('dnms_theme') === 'light' ? 'light' : 'dark';
   S.cor = store('dnms_cor') || '';
+  S.naipe = store('dnms_naipe') || '';
   S.me = store('dnms_me') || '';
   try { S.leader = JSON.parse(store('dnms_leader') || 'null'); } catch (e) { S.leader = null; }
   try { var ss = JSON.parse(sessionStorage.getItem('dnms_sess') || 'null'); if (ss) { S.leader = ss.leader || S.leader; S.date = ss.date || ''; S.draft = ss.draft || null; S.dirty = !!ss.dirty; S.mode = ss.draft ? (ss.mode || 'view') : 'view'; S.newSongs = ss.newSongs || {}; S.draftKeys = ss.draftKeys || {}; S.draftBpm = ss.draftBpm || {}; } } catch (e) {}
