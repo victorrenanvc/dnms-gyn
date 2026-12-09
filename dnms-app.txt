@@ -84,6 +84,8 @@ svg{flex-shrink:0}
 .up{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 12px;border-radius:999px;background:var(--seg);font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .up.on{color:var(--text)}.up.on svg{color:var(--accent-text)}
 .up input{display:none}
+button.up{border:0;font-family:inherit}.up.drv{color:var(--accent-text)}
+.drow{border:0;color:var(--text);font-family:inherit;cursor:pointer}
 .hero .avs{background:rgba(0,0,0,.12);align-self:flex-start}.hero .av{color:#151515}.hero .av.sim{background:#151515;color:#F2F2F2}.hero .av.nao{background:#151515;color:#FF6B81}
 /* Movimento: leve, rápido e desligado para quem pede menos animação no celular */
 button,a.pill,.rb,.mini,.chip,.card,.hero{transition:transform .14s ease,background-color .22s ease,color .22s ease,opacity .2s ease}
@@ -127,7 +129,7 @@ var IC = {
   user: 'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
   users: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-5-6.7',
-  play: 'M7 4.5v15l12.5-7.5z', pause: 'M8 5v14M16 5v14', upload: 'M12 16V4M7 9l5-5 5 5M5 20h14'
+  play: 'M7 4.5v15l12.5-7.5z', folder: 'M3 6.5h6l2 2.5h10v10H3z', pause: 'M8 5v14M16 5v14', upload: 'M12 16V4M7 9l5-5 5 5M5 20h14'
 };
 var DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -570,9 +572,39 @@ function coralSong(t, i, keys) {
       var tp = nrm(rot), tem = arqDe(t, tp), k = t + '|' + tp, ind = S.upl && S.upl.key === k;
       return '<label class="up' + (tem ? ' on' : '') + '">' + ic(ind ? 'sync' : tem ? 'check' : 'upload', 14, 2.2) + (ind ? 'enviando…' : rot) +
         '<input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac" data-up="' + esc(k) + '"' + (S.upl ? ' disabled' : '') + '></label>';
-    }).join('') + '</div>';
+    }).join('') + (S.leader.admin ? '<button class="up drv" data-act="dabrir" data-arg="' + esc(t) + '">' + ic('folder', 14, 2.2) + 'Do meu Drive</button>' : '') + '</div>';
   }
   return h + '</div>';
+}
+function dbuscar(q) {
+  var D = S.dpick, run = server();
+  if (!D || !run) return;
+  D.busy = true; D.q = q; var pedido = D.req = (D.req || 0) + 1;
+  var el = document.getElementById('dlist'); if (el) el.innerHTML = dLista();
+  run.withSuccessHandler(function (r) { if (S.dpick !== D || D.req !== pedido) return; D.res = r; D.busy = false; var e = document.getElementById('dlist'); if (e) e.innerHTML = dLista(); })
+    .withFailureHandler(function (e) { if (S.dpick !== D) return; D.busy = false; D.err = e && e.message ? e.message : String(e); var x = document.getElementById('dlist'); if (x) x.innerHTML = dLista(); })
+    .coralDriveBuscar(S.leader.code, q);
+}
+function mb(b) { return b ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0).replace('.', ',') + ' MB' : ''; }
+function dLista() {
+  var D = S.dpick;
+  if (D.err) return '<div class="card small" style="color:var(--warn)">' + esc(D.err) + '</div>';
+  if (D.busy && !D.res) return '<div class="card muted small">Procurando áudios no seu Drive…</div>';
+  if (!D.res || !D.res.length) return '<div class="card muted small">Nenhum áudio encontrado' + (D.q ? ' com "' + esc(D.q) + '"' : '') + '.</div>';
+  return (D.busy ? '<div class="small muted">Procurando…</div>' : '') + D.res.map(function (f) {
+    var d = new Date(f.m);
+    return '<button class="card row drow" data-act="dusar" data-arg="' + esc(f.id) + '" style="gap:12px;text-align:left;width:100%"' + (D.salvando ? ' disabled' : '') + '><div class="ico">' + ic(D.salvando === f.id ? 'sync' : 'note', 18) + '</div><div class="grow" style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(f.n) + '</b>' +
+      '<div class="small muted">' + [f.p ? esc(f.p) : '', mb(f.s), d.getDate() + '/' + (d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2)].filter(Boolean).join(' · ') + '</div></div></button>';
+  }).join('');
+}
+function viewDrive() {
+  var D = S.dpick;
+  return '<div class="sheet"><div class="col"><div class="row"><button class="rb" data-act="dfechar" aria-label="Voltar">' + ic('back') + '</button><div class="grow"><div class="small muted">Do meu Drive · ' + esc(D.t) + '</div><h2>Escolha o áudio</h2></div></div>' +
+    '<div class="small muted">Para qual voz é este áudio?</div><div class="chips">' + ['Playback'].concat(NAIPES).map(function (r) {
+      return '<button class="pill' + (D.tipo === nrm(r) ? ' on' : '') + '" data-act="dtipo" data-arg="' + nrm(r) + '" style="flex-shrink:0">' + r + '</button>'; }).join('') + '</div>' +
+    '<input id="dq" type="search" autocomplete="off" placeholder="Buscar pelo nome do arquivo" aria-label="Buscar no Drive" value="' + esc(D.q) + '">' +
+    '<div class="small muted">O arquivo é copiado para a pasta do coral. O original continua onde está.</div>' +
+    '<div id="dlist" class="col" style="gap:8px">' + dLista() + '</div></div></div>';
 }
 function viewCoral() {
   var c = coral(), ds = coralDatas();
@@ -693,8 +725,8 @@ function render() {
   if (S.tab === 'coral' && !ehCoral()) S.tab = 'culto';
   var body = S.tab === 'coral' ? viewCoral() : S.tab === 'setlist' ? viewSetlist() : S.tab === 'escala' ? viewEscala() : S.tab === 'eu' ? viewEu() : viewCulto();
   var tabs = [['culto', 'home', 'Culto'], ['setlist', 'note', 'Setlist'], ['escala', 'cal', 'Escala']].concat(ehCoral() ? [['coral', 'users', 'Coral']] : [], [['eu', 'user', 'Eu']]);
-  var sheets = (S.picker ? viewPicker() : '') + (S.keyPick ? viewKey() : '') + (S.bpmPick ? viewBpm() : '') + (S.rolePick ? viewRolePick() : '');
-  var sk = (S.picker ? 'p' : '') + (S.keyPick ? 'k' : '') + (S.bpmPick ? 'b' : '') + (S.rolePick ? 'r' : '');
+  var sheets = (S.dpick ? viewDrive() : '') + (S.picker ? viewPicker() : '') + (S.keyPick ? viewKey() : '') + (S.bpmPick ? viewBpm() : '') + (S.rolePick ? viewRolePick() : '');
+  var sk = (S.dpick ? 'd' : '') + (S.picker ? 'p' : '') + (S.keyPick ? 'k' : '') + (S.bpmPick ? 'b' : '') + (S.rolePick ? 'r' : '');
   if (sk && sk !== S._sk) sheets = sheets.replace('class="sheet"', 'class="sheet in"');
   S._sk = sk;
   var cls = S.anim ? 'col enter' : 'col'; S.anim = false;
@@ -930,6 +962,17 @@ var ACT = {
     if (run) run.withFailureHandler(function (e) { dd[m.n] = velho; toast('Não consegui salvar: ' + (e && e.message ? e.message : e)); }).coralDisp(S.me, d, r);
   },
   abrircoral: function () { S.anim = true; S.tab = 'coral'; window.scrollTo(0, 0); },
+  dabrir: function (t) { if (!S.leader || !S.leader.admin) return false; S.dpick = { t: t, tipo: 'playback', q: '', res: null }; setTimeout(function () { dbuscar(''); }, 0); },
+  dfechar: function () { S.dpick = null; },
+  dtipo: function (v) { if (S.dpick) S.dpick.tipo = v; },
+  dusar: function (id) {
+    var D = S.dpick, run = server(), c = coral();
+    if (!D || !run || D.salvando) return false;
+    D.salvando = id;
+    run.withSuccessHandler(function (arq) { c.arquivos = arq; var rot = D.tipo === 'playback' ? 'Playback' : 'Voz ' + D.tipo; S.dpick = null; toast(rot + ' de ' + D.t + ' salvo'); })
+      .withFailureHandler(function (e) { D.salvando = null; toast('Não consegui copiar: ' + (e && e.message ? e.message : e)); })
+      .coralDriveUsar(S.leader.code, D.t, D.tipo, id);
+  },
   convask: function () { S.convConf = true; },
   convcancel: function () { S.convConf = false; },
   convites: function () {
@@ -970,6 +1013,7 @@ document.addEventListener('click', function (ev) {
   if (r !== false) render();
 });
 document.addEventListener('input', function (ev) {
+  if (ev.target.id === 'dq' && S.dpick) { clearTimeout(S._dt); var v = ev.target.value; S._dt = setTimeout(function () { dbuscar(v.trim()); }, 450); }
   if (ev.target.id === 'q' && S.picker) { S.picker.q = ev.target.value; document.getElementById('plist').innerHTML = pickerList(); }
   if (ev.target.id === 'na' && S.picker && S.picker.form) S.picker.form.a = ev.target.value;
   if (ev.target.id === 'bpm' && S.bpmPick) S.bpmPick.v = ev.target.value;
