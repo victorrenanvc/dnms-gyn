@@ -84,7 +84,9 @@ svg{flex-shrink:0}
 .up{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 12px;border-radius:999px;background:var(--seg);font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .up.on{color:var(--text)}.up.on svg{color:var(--accent-text)}
 .up input{display:none}
-button.up{border:0;font-family:inherit}.up.drv{color:var(--accent-text)}
+.ups .up{min-height:28px;padding:0 10px;font-size:12px;cursor:default;gap:4px}
+.addaud{align-self:flex-start;cursor:pointer;min-height:42px;font-size:14px}.addaud input{display:none}
+.sheet select{width:100%;min-height:44px;border-radius:14px;background:var(--card2);color:var(--text);border:0;padding:0 12px;font:inherit;font-size:15px}
 .drow{border:0;color:var(--text);font-family:inherit;cursor:pointer}
 .hero .avs{background:rgba(0,0,0,.12);align-self:flex-start}.hero .av{color:#151515}.hero .av.sim{background:#151515;color:#F2F2F2}.hero .av.nao{background:#151515;color:#FF6B81}
 /* Movimento: leve, rápido e desligado para quem pede menos animação no celular */
@@ -534,6 +536,53 @@ function iniciarAudio() {
   function nao() { p.loading = false; p.playing = false; p.tap = true; if (!quiet()) render(); }
   if (pr && pr.then) pr.then(ok, nao); else ok();
 }
+function tipoPeloNome(n) {
+  n = nrm(n).replace(/\.[a-z0-9]+$/, '');
+  if (/playback|instrumental|\bvs\b|\bpb\b|\bbase\b/.test(n)) return 'playback';
+  if (/baritono/.test(n)) return 'baritono';
+  if (/soprano/.test(n)) return 'soprano';
+  if (/contralto|\balto\b/.test(n)) return 'contralto';
+  if (/tenor/.test(n)) return 'tenor';
+  if (/baixo|\bbass\b/.test(n)) return 'baixo';
+  return '';
+}
+function abrirEnvio(inp) {
+  var fs = [].slice.call(inp.files || []), c = coral(), t = inp.getAttribute('data-multi');
+  if (!fs.length || !c) return;
+  S.envio = { t: t, itens: fs.map(function (f) { return { f: f, n: f.name, tipo: tipoPeloNome(f.name), st: f.size > c.mb * 1048576 ? 'grande' : '' }; }), ativo: false };
+  render();
+}
+function viewEnvio() {
+  var E = S.envio, ops = [['', 'Escolha a voz…'], ['playback', 'Playback']].concat(NAIPES.map(function (n) { return [nrm(n), 'Voz ' + n.toLowerCase()]; }));
+  var prontos = E.itens.filter(function (x) { return x.tipo && !x.st; }).length, rep = {};
+  E.itens.forEach(function (x) { if (x.tipo && !x.st) rep[x.tipo] = (rep[x.tipo] || 0) + 1; });
+  return '<div class="sheet"><div class="col"><div class="row"><button class="rb" data-act="envfechar" aria-label="Voltar"' + (E.ativo ? ' disabled' : '') + '>' + ic('back') + '</button><div class="grow"><div class="small muted">Adicionar áudios</div><h2>' + esc(E.t) + '</h2></div></div>' +
+    '<div class="small muted">Confira a voz de cada arquivo. O app adivinha pelo nome; se errar, é só trocar.</div>' +
+    E.itens.map(function (x, i) {
+      var ic2 = x.st === 'ok' ? ic('check', 18, 2.6) : x.st === 'env' ? ic('sync', 18) : x.st === 'erro' || x.st === 'grande' ? ic('x', 18, 2.4) : ic('note', 18);
+      return '<div class="card col" style="gap:8px"><div class="row" style="gap:10px"><div class="ico">' + ic2 + '</div><div class="grow" style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.n) + '</b><div class="small muted">' +
+        (x.st === 'grande' ? 'Maior que ' + coral().mb + ' MB, não dá para enviar' : x.st === 'ok' ? 'Enviado' : x.st === 'env' ? 'Enviando…' : x.st === 'erro' ? esc(x.err || 'Não foi') : (x.f.size / 1048576).toFixed(1).replace('.', ',') + ' MB') + '</div></div></div>' +
+        (x.st === 'grande' || x.st === 'ok' ? '' : '<select data-envtipo="' + i + '"' + (E.ativo ? ' disabled' : '') + ' aria-label="Voz deste arquivo">' + ops.map(function (o) { return '<option value="' + o[0] + '"' + (x.tipo === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
+        (x.tipo && rep[x.tipo] > 1 && !x.st ? '<div class="small" style="color:var(--warn)">Dois arquivos com a mesma voz: só o último fica.</div>' : '') + (x.tipo && arqDe(E.t, x.tipo) && !x.st ? '<div class="small muted">Substitui o arquivo que já existe.</div>' : '') + '</div>';
+    }).join('') +
+    (E.fim ? '<button class="pill main" data-act="envfechar">' + ic('check', 18) + 'Pronto</button>'
+      : '<button class="pill main" data-act="envenviar"' + (!prontos || E.ativo ? ' disabled' : '') + '>' + ic(E.ativo ? 'sync' : 'upload', 18) + (E.ativo ? 'Enviando…' : 'Enviar ' + prontos + (prontos === 1 ? ' arquivo' : ' arquivos')) + '</button>') + '</div></div>';
+}
+function enviarFila() {
+  var E = S.envio, run = server(), c = coral();
+  if (!E || !run) return;
+  var x = E.itens.filter(function (y) { return y.tipo && !y.st; })[0];
+  if (!x) { E.ativo = false; E.fim = true; render(); return; }
+  x.st = 'env'; render();
+  var r = new FileReader();
+  r.onload = function () {
+    run.withSuccessHandler(function (arq) { c.arquivos = arq; x.st = 'ok'; enviarFila(); })
+      .withFailureHandler(function (e) { x.st = 'erro'; x.err = e && e.message ? e.message : String(e); enviarFila(); })
+      .coralEnviar(S.leader.code, E.t, x.tipo, x.n, x.f.type || 'audio/mpeg', String(r.result).split(',')[1] || '');
+  };
+  r.onerror = function () { x.st = 'erro'; x.err = 'Não consegui ler o arquivo'; enviarFila(); };
+  r.readAsDataURL(x.f);
+}
 function enviarArquivo(inp) {
   var f = inp.files && inp.files[0], c = coral(), run = server(), p = String(inp.getAttribute('data-up')).split('|');
   if (!f || !c || !run || !S.leader) return;
@@ -568,11 +617,10 @@ function coralSong(t, i, keys) {
       '<button class="mini" data-act="vel" aria-label="Velocidade" style="width:auto;padding:0 12px;font-weight:700;font-size:13px">' + (p.rate === 1 ? '1x' : String(p.rate).replace('.', ',') + 'x') + '</button></div>';
   }
   if (podeReger()) {
-    h += '<div class="ups"><span class="small muted" style="margin-right:2px">Subir:</span>' + ['Playback'].concat(NAIPES).map(function (rot) {
-      var tp = nrm(rot), tem = arqDe(t, tp), k = t + '|' + tp, ind = S.upl && S.upl.key === k;
-      return '<label class="up' + (tem ? ' on' : '') + '">' + ic(ind ? 'sync' : tem ? 'check' : 'upload', 14, 2.2) + (ind ? 'enviando…' : rot) +
-        '<input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac" data-up="' + esc(k) + '"' + (S.upl ? ' disabled' : '') + '></label>';
-    }).join('') + (S.leader.admin ? '<button class="up drv" data-act="dabrir" data-arg="' + esc(t) + '">' + ic('folder', 14, 2.2) + 'Do meu Drive</button>' : '') + '</div>';
+    h += '<div class="ups">' + ['Playback'].concat(NAIPES).map(function (rot) {
+      var tem = arqDe(t, nrm(rot));
+      return '<span class="up' + (tem ? ' on' : '') + '">' + (tem ? ic('check', 13, 2.6) : '') + rot + '</span>';
+    }).join('') + '</div><label class="pill addaud">' + ic('upload', 18, 2.2) + 'Adicionar áudios<input type="file" multiple accept="audio/*,.mp3,.m4a,.wav,.aac" data-multi="' + esc(t) + '"' + (S.envio ? ' disabled' : '') + '></label>';
   }
   return h + '</div>';
 }
@@ -725,8 +773,8 @@ function render() {
   if (S.tab === 'coral' && !ehCoral()) S.tab = 'culto';
   var body = S.tab === 'coral' ? viewCoral() : S.tab === 'setlist' ? viewSetlist() : S.tab === 'escala' ? viewEscala() : S.tab === 'eu' ? viewEu() : viewCulto();
   var tabs = [['culto', 'home', 'Culto'], ['setlist', 'note', 'Setlist'], ['escala', 'cal', 'Escala']].concat(ehCoral() ? [['coral', 'users', 'Coral']] : [], [['eu', 'user', 'Eu']]);
-  var sheets = (S.dpick ? viewDrive() : '') + (S.picker ? viewPicker() : '') + (S.keyPick ? viewKey() : '') + (S.bpmPick ? viewBpm() : '') + (S.rolePick ? viewRolePick() : '');
-  var sk = (S.dpick ? 'd' : '') + (S.picker ? 'p' : '') + (S.keyPick ? 'k' : '') + (S.bpmPick ? 'b' : '') + (S.rolePick ? 'r' : '');
+  var sheets = (S.envio ? viewEnvio() : '') + (S.dpick ? viewDrive() : '') + (S.picker ? viewPicker() : '') + (S.keyPick ? viewKey() : '') + (S.bpmPick ? viewBpm() : '') + (S.rolePick ? viewRolePick() : '');
+  var sk = (S.envio ? 'e' : '') + (S.dpick ? 'd' : '') + (S.picker ? 'p' : '') + (S.keyPick ? 'k' : '') + (S.bpmPick ? 'b' : '') + (S.rolePick ? 'r' : '');
   if (sk && sk !== S._sk) sheets = sheets.replace('class="sheet"', 'class="sheet in"');
   S._sk = sk;
   var cls = S.anim ? 'col enter' : 'col'; S.anim = false;
@@ -964,6 +1012,8 @@ var ACT = {
   abrircoral: function () { S.anim = true; S.tab = 'coral'; window.scrollTo(0, 0); },
   dabrir: function (t) { if (!S.leader || !S.leader.admin) return false; S.dpick = { t: t, tipo: 'playback', q: '', res: null }; setTimeout(function () { dbuscar(''); }, 0); },
   dfechar: function () { S.dpick = null; },
+  envfechar: function () { if (S.envio && S.envio.ativo) return false; S.envio = null; },
+  envenviar: function () { var E = S.envio; if (!E || E.ativo || !S.leader) return false; E.ativo = true; enviarFila(); return false; },
   dtipo: function (v) { if (S.dpick) S.dpick.tipo = v; },
   dusar: function (id) {
     var D = S.dpick, run = server(), c = coral();
@@ -1019,7 +1069,12 @@ document.addEventListener('input', function (ev) {
   if (ev.target.id === 'bpm' && S.bpmPick) S.bpmPick.v = ev.target.value;
   if (ev.target.id === 'pbar' && AUD && AUD.duration) { AUD.currentTime = Number(ev.target.value) / 1000 * AUD.duration; tick(); }
 });
-document.addEventListener('change', function (ev) { if (ev.target.getAttribute && ev.target.getAttribute('data-up')) { enviarArquivo(ev.target); ev.target.value = ''; } });
+document.addEventListener('change', function (ev) {
+  var g = ev.target.getAttribute ? function (a) { return ev.target.getAttribute(a); } : function () { return null; };
+  if (g('data-up')) { enviarArquivo(ev.target); ev.target.value = ''; }
+  if (g('data-multi')) { abrirEnvio(ev.target); ev.target.value = ''; }
+  if (g('data-envtipo') !== null && S.envio) { S.envio.itens[Number(g('data-envtipo'))].tipo = ev.target.value; render(); }
+});
 document.addEventListener('submit', function (ev) {
   ev.preventDefault();
   var code = document.getElementById('code').value, run = server();
